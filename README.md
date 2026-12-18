@@ -1,4 +1,4 @@
-# Arun PDF Chat
+# AI PDF Chat
 
 Upload a PDF and ask questions about it. Built with Flask and the Groq API.
 

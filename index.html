@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arun PDF Chat</title>
+<style>
+:root{--bg:#F5F7FA;--sf:#fff;--ink:#17202E;--mute:#5B6676;--line:#E2E6EC;--br:#0B7A5E;--bi:#fff;--chip:#E6F3EF;--red:#B83227}
+@media(prefers-color-scheme:dark){:root{--bg:#0E1318;--sf:#171E26;--ink:#ECF0F4;--mute:#9AA5B4;--line:#27323E;--br:#3CCB9F;--bi:#06261D;--chip:#183029;--red:#F07A6B}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh}
+header{background:var(--sf);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{margin:0;font-size:1.3rem;color:var(--br);flex:1}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:9px 14px;font-weight:700;background:var(--br);color:var(--bi)}
+button.ghost{background:transparent;color:var(--br);border:1px solid var(--br)}
+button:disabled{opacity:.5;cursor:default}
+#file{display:none}
+#status{color:var(--mute);font-size:.9rem;padding:8px 16px}
+#msgs{flex:1;overflow:auto;padding:16px;max-width:820px;width:100%;margin:auto}
+.m{padding:10px 14px;border-radius:14px;margin:8px 0;max-width:85%;white-space:pre-wrap;word-wrap:break-word}
+.u{background:var(--br);color:var(--bi);margin-left:auto}
+.b{background:var(--sf);border:1px solid var(--line)}
+.e{color:var(--red)}
+form{display:flex;gap:8px;padding:12px 16px;background:var(--sf);border-top:1px solid var(--line);max-width:820px;width:100%;margin:auto}
+input[type=text]{flex:1;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 12px;font:inherit}
+:focus-visible{outline:3px solid var(--br);outline-offset:2px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Arun PDF Chat</h1>
+  <input type="file" id="file" accept="application/pdf">
+  <button class="ghost" id="pick">Upload PDF</button>
+  <button class="ghost" id="reset">New PDF</button>
+</header>
+<div id="status">No PDF uploaded yet.</div>
+<div id="msgs"></div>
+<form id="f">
+  <input type="text" id="q" placeholder="Ask something about your PDF" autocomplete="off" disabled>
+  <button id="send" disabled>Send</button>
+</form>
+<script>
+const $=s=>document.querySelector(s);
+const msgs=$('#msgs'),q=$('#q'),send=$('#send'),status=$('#status');
+function add(text,cls){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d}
+function ready(on){q.disabled=send.disabled=!on;if(on)q.focus()}
+
+$('#pick').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  status.textContent='Reading '+f.name+' ...';ready(false);
+  const fd=new FormData();fd.append('pdf',f);
+  try{
+    const r=await fetch('/upload',{method:'POST',body:fd}),j=await r.json();
+    if(!r.ok)throw new Error(j.error);
+    status.textContent=j.name+' ready: '+j.pages+' pages with text.';
+    msgs.innerHTML='';add('PDF loaded. Ask me anything about it.','b');ready(true);
+  }catch(err){status.textContent='';add(err.message||'Upload failed','b e')}
+  e.target.value='';
+};
+$('#reset').onclick=async()=>{await fetch('/reset',{method:'POST'});msgs.innerHTML='';status.textContent='No PDF uploaded yet.';ready(false)};
+
+$('#f').onsubmit=async e=>{
+  e.preventDefault();const t=q.value.trim();if(!t)return;
+  q.value='';add(t,'u');ready(false);const wait=add('Thinking...','b');
+  try{
+    const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:t})}),j=await r.json();
+    if(!r.ok)throw new Error(j.error);
+    wait.textContent=j.answer;
+  }catch(err){wait.textContent=err.message||'Something went wrong';wait.classList.add('e')}
+  ready(true);
+};
+</script>
+</body>
+</html>
